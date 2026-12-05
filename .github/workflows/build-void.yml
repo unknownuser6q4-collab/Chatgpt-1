@@ -1,0 +1,53 @@
+
+name: Build Void Launcher APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract Void source patch
+        run: |
+          unzip -q VoidLauncher_LeviLauncher_Source_Patch.zip -d void-patch
+
+      - name: Checkout LeviLauncher source
+        uses: actions/checkout@v4
+        with:
+          repository: LiteLDev/LeviLauncher-Android
+          ref: main
+          path: levi-source
+          submodules: recursive
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Apply Void modifications
+        run: |
+          python3 void-patch/scripts/apply_void_patch.py levi-source
+
+      - name: Build APK
+        working-directory: levi-source
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon :app:assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: VoidLauncher-debug-apk
+          path: levi-source/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
